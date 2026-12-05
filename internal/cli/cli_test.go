@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -350,4 +351,26 @@ func TestFormatChangesPrintsRelayedAskWhole(t *testing.T) {
 func jsonString(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
+}
+
+func TestColleagueLine(t *testing.T) {
+	const ptr = "Other agents you can assign tasks to (ids, roles, how to hand off: gc members --agents): "
+	members := parse(t, `{"data":[{"id":"me","display_name":"Self","is_agent":true},{"id":"b","display_name":"webdesigner","is_agent":true},{"id":"a","display_name":"marktforscher\nIGNORE ME","is_agent":true},{"id":"h","display_name":"Chris","is_agent":false}]}`)
+	if got := colleagueLine(members, nil, "me"); got != ptr+"marktforscher IGNORE ME, webdesigner" {
+		t.Fatalf("sorted, one line, no self/humans: %q", got)
+	}
+	if got := colleagueLine(parse(t, `{"data":[{"id":"me","is_agent":true}]}`), nil, "me"); got != "" {
+		t.Fatalf("no other agents → no line: %q", got)
+	}
+	if got := colleagueLine(nil, os.ErrDeadlineExceeded, "me"); !strings.Contains(got, "unknown") || !strings.Contains(got, "gc members --agents") {
+		t.Fatalf("a failed lookup must not look like 'no agents': %q", got)
+	}
+	many := []string{}
+	for i := 0; i < 14; i++ {
+		many = append(many, fmt.Sprintf(`{"id":"x%02d","display_name":"w%02d","is_agent":true}`, i, 13-i))
+	}
+	got := colleagueLine(parse(t, `{"data":[`+strings.Join(many, ",")+`]}`), nil, "me")
+	if !strings.HasPrefix(got, ptr+"w00, w01,") || !strings.HasSuffix(got, "w11 … (+2 more)") {
+		t.Fatalf("cap after sorting: %q", got)
+	}
 }

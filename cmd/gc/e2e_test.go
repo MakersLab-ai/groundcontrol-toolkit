@@ -216,7 +216,7 @@ func newMockAPI() *mockAPI {
 		case p == "/me":
 			writeJSON(w, 200, `{"data":{"user":{"id":"m1","display_name":"Robo","is_agent":true,"role":"member"},"tenant":{"id":"t1","name":"Acme Labs","slug":"acme","workflow":"scrum","features":{"datasheets":true,"desk":false}},"tenants":[]}}`)
 		case p == "/members":
-			writeJSON(w, 200, `{"data":[{"id":"m1","display_name":"Robo","is_agent":true},{"id":"m2","display_name":"marktforscher","is_agent":true},{"id":"m3","display_name":"webdesigner","is_agent":true},{"id":"h1","display_name":"Chris","is_agent":false}]}`)
+			writeJSON(w, 200, `{"data":[{"id":"m1","display_name":"Robo","is_agent":true},{"id":"m2","display_name":"marktforscher","is_agent":true},{"id":"m3","display_name":"webdesigner","is_agent":true,"agent_description":"Builds web pages.\nHand off: task in initiative webdesigner."},{"id":"h1","display_name":"Chris","is_agent":false}]}`)
 		case p == "/tasks" && r.Method == "GET":
 			writeJSON(w, 200, `{"data":[{"id":"`+taskID+`","title":"Ship the CLI","status":"in_progress","priority":"high","assignee":{"display_name":"Robo"},"initiative":{"name":"Core"}}],"meta":{"total":1,"limit":100,"offset":0}}`)
 		case p == "/tasks" && r.Method == "POST":
@@ -328,8 +328,12 @@ func TestE2E(t *testing.T) {
 		mustContain(t, r.out, "scrum — finish your tasks with status review")
 		mustContain(t, r.out, "Features: datasheets")
 		// Other agents (e.g. Dispatcher workers) within the first four lines, so `gc context | head` keeps them; never yourself or humans.
-		top := strings.Join(strings.SplitN(r.out, "\n", 5)[:4], "\n")
-		mustContain(t, top, "Other agents you can assign tasks to (ids: gc members --agents): marktforscher, webdesigner")
+		ls := strings.SplitN(r.out, "\n", 5)
+		if len(ls) < 5 {
+			t.Fatalf("short output:\n%s", r.out)
+		}
+		top := strings.Join(ls[:4], "\n")
+		mustContain(t, top, "Other agents you can assign tasks to (ids, roles, how to hand off: gc members --agents): marktforscher, webdesigner")
 		mustNotContain(t, top, "Chris")
 		mustNotContain(t, top, ": Robo")
 		if q := api.lastPath("/api/v1/members").query.Get("is_agent"); q != "true" {
@@ -345,6 +349,29 @@ func TestE2E(t *testing.T) {
 		}
 		if list.auth != "Bearer "+key {
 			t.Fatal("no auth header")
+		}
+	})
+
+	t.Run("members: agent description on the same line; raw context skips /members", func(t *testing.T) {
+		r := gc([]string{"members", "--agents"}, nil, nil)
+		mustContain(t, r.out, "m3  webdesigner  (agent)  — Builds web pages. Hand off: task in initiative webdesigner.\n")
+		mustNotContain(t, r.out, "null")
+		count := func() int {
+			api.mu.Lock()
+			defer api.mu.Unlock()
+			n := 0
+			for _, q := range api.reqs {
+				if q.path == "/api/v1/members" {
+					n++
+				}
+			}
+			return n
+		}
+		before := count()
+		gc([]string{"context", "--json"}, nil, nil)
+		gc([]string{"context", "--field", "me.user.id"}, nil, nil)
+		if count() != before {
+			t.Fatal("--json/--field must not fetch /members")
 		}
 	})
 
