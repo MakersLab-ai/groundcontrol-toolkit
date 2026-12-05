@@ -38,6 +38,30 @@ func featureList(f any) []string {
 	return out
 }
 
+// colleagueLine names the other agents in the workspace (for example
+// Dispatcher workers on the human's computer). They are GROUNDCONTROL members,
+// not local agents, so an agent that only looks at its own host misses them.
+// It sits near the top so `gc context | head` still shows it.
+func colleagueLine(members any, myID string) string {
+	names := []string{}
+	for _, m := range js.List(js.Get(members, "data")) {
+		if !js.Truthy(js.Get(m, "is_agent")) || js.Str(js.Get(m, "id")) == myID {
+			continue
+		}
+		names = append(names, js.Str(js.Get(m, "display_name")))
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	const max = 12
+	more := ""
+	if len(names) > max {
+		more = fmt.Sprintf(" … (+%d)", len(names)-max)
+		names = names[:max]
+	}
+	return "Other agents you can assign tasks to (ids: gc members --agents): " + strings.Join(names, ", ") + more
+}
+
 func contextCommands() []*Command {
 	return []*Command{
 		{
@@ -54,11 +78,16 @@ func contextCommands() []*Command {
 					func() (any, error) {
 						return client.ListTasks(js.O("assigned_to", "me", "status", openStatuses, "limit", 100, "fields", "summary"))
 					},
+					func() (any, error) {
+						// Best effort: a failing member list must not break the setup check.
+						m, _ := client.Get("/members?is_agent=true")
+						return m, nil
+					},
 				)
 				if err != nil {
 					return err
 				}
-				me, tasks := res[0], res[1]
+				me, tasks, members := res[0], res[1], res[2]
 				rows := js.List(js.Get(tasks, "data"))
 				if rows == nil {
 					rows = []any{}
@@ -88,7 +117,8 @@ func contextCommands() []*Command {
 					if total, ok := js.AsNumber(js.Get(tasks, "meta", "total")); ok && total > float64(len(rows)) {
 						of = " of " + js.NumberString(total)
 					}
-					ls := []string{first, workflowRule(js.Get(t, "workflow")), feat, "", fmt.Sprintf("Open tasks assigned to me (%d%s):", len(rows), of)}
+					colleagues := colleagueLine(members, js.Str(js.Get(u, "id")))
+					ls := []string{first, workflowRule(js.Get(t, "workflow")), feat, colleagues, "", fmt.Sprintf("Open tasks assigned to me (%d%s):", len(rows), of)}
 					if len(rows) == 0 {
 						ls = append(ls, "  (none)")
 					}

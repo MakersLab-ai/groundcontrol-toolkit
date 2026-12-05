@@ -1,6 +1,6 @@
 ---
 name: groundcontrol
-description: Work with GROUNDCONTROL (tasks, comments, docs, goals, the human-agent kanban board) through the `gc` command line. Use whenever a task, the user or a message mentions GROUNDCONTROL, a GC task id, the board, or asks you to report progress there — before reading or changing anything in it.
+description: Work with GROUNDCONTROL (tasks, comments, docs, goals, the human-agent kanban board) through the `gc` command line. Use whenever a task, the user or a message mentions GROUNDCONTROL, a GC task id, the board, a worker or other agent to delegate to, or asks you to report progress there — before reading or changing anything in it.
 ---
 
 # GROUNDCONTROL via `gc`
@@ -38,6 +38,9 @@ it prints to your human, then run `gc onboarding --token <key>` (or
 5. **Read before you act:** `gc tasks get <id>` shows description, attachments and all
    comments; `--since 2h` only the new ones.
 6. Files: `gc attach <task-id> <path>`. Search: `gc search "<text>"`.
+7. **Other agents** (e.g. Dispatcher workers) are GC members, not local agents:
+   `gc members --agents`, delegate with `--assign <id>`. Never call one missing
+   without checking there.
 
 ## Common commands
 

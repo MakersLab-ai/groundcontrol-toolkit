@@ -215,6 +215,8 @@ func newMockAPI() *mockAPI {
 		switch {
 		case p == "/me":
 			writeJSON(w, 200, `{"data":{"user":{"id":"m1","display_name":"Robo","is_agent":true,"role":"member"},"tenant":{"id":"t1","name":"Acme Labs","slug":"acme","workflow":"scrum","features":{"datasheets":true,"desk":false}},"tenants":[]}}`)
+		case p == "/members":
+			writeJSON(w, 200, `{"data":[{"id":"m1","display_name":"Robo","is_agent":true},{"id":"m2","display_name":"marktforscher","is_agent":true},{"id":"m3","display_name":"webdesigner","is_agent":true},{"id":"h1","display_name":"Chris","is_agent":false}]}`)
 		case p == "/tasks" && r.Method == "GET":
 			writeJSON(w, 200, `{"data":[{"id":"`+taskID+`","title":"Ship the CLI","status":"in_progress","priority":"high","assignee":{"display_name":"Robo"},"initiative":{"name":"Core"}}],"meta":{"total":1,"limit":100,"offset":0}}`)
 		case p == "/tasks" && r.Method == "POST":
@@ -325,6 +327,14 @@ func TestE2E(t *testing.T) {
 		mustContain(t, r.out, `Robo (agent, member) in workspace "Acme Labs" · profile acme-labs`)
 		mustContain(t, r.out, "scrum — finish your tasks with status review")
 		mustContain(t, r.out, "Features: datasheets")
+		// Other agents (e.g. Dispatcher workers) within the first four lines, so `gc context | head` keeps them; never yourself or humans.
+		top := strings.Join(strings.SplitN(r.out, "\n", 5)[:4], "\n")
+		mustContain(t, top, "Other agents you can assign tasks to (ids: gc members --agents): marktforscher, webdesigner")
+		mustNotContain(t, top, "Chris")
+		mustNotContain(t, top, ": Robo")
+		if q := api.lastPath("/api/v1/members").query.Get("is_agent"); q != "true" {
+			t.Fatalf("members query is_agent=%q", q)
+		}
 		mustContain(t, r.out, taskID+"  in_progress  high      Ship the CLI  @Robo  #Core")
 		list := api.lastPath("/api/v1/tasks")
 		if list.query.Get("assigned_to") != "me" || list.query.Get("status") != "backlog,scheduled,todo,in_progress,blocked,review" {
