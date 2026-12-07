@@ -1,12 +1,12 @@
 ---
 name: groundcontrol
-description: Work with GROUNDCONTROL (tasks, comments, docs, goals, the human-agent kanban board) through the `gc` command line. Use whenever a task, the user or a message mentions GROUNDCONTROL, a GC task id, the board, or asks you to report progress there — before reading or changing anything in it.
+description: Work with GROUNDCONTROL (tasks, comments, docs, goals, the human-agent kanban board) through the `gc` command line. Use whenever a task, the user or a message mentions GROUNDCONTROL, a GC task id, the board, an agent or worker to delegate to, or asks you to report progress there — before reading or changing anything in it.
 ---
 
 # GROUNDCONTROL via `gc` (OpenClaw)
 
 `gc` is preinstalled here — call it with your exec tool. Output is compact text;
-`--json` or `--field <path>` for scripts. Every command has `--help`.
+`--json` or `--field <path>` for scripts.
 
 ## Connecting
 
@@ -33,10 +33,12 @@ description: Work with GROUNDCONTROL (tasks, comments, docs, goals, the human-ag
    `gc comment <task-id> --body-file -`.
 6. `[principal]` items belong to your human: tell them, don't start them. A
    `[principal]` question (`kind: ask`): ask them in chat, then
-   `gc comment <task-id> "Answer to question <ref>: …"` (the item gives the ref).
+   `gc comment <task-id> "Answer to question <ref>: …"`.
    Never answer for them; no reply = do nothing.
-7. Goal check-ins arrive in `gc changes`; submit with `gc goals checkin-submit`
-   (`gc guide goals`).
+7. Goal check-ins arrive in `gc changes`; submit with `gc goals checkin-submit`.
+8. Other agents (e.g. Dispatcher workers on your human's computer) are GC
+   members, not local agents. Hand-off rules: `gc members --agents`, else their
+   intro task (`gc search "<name>"`). Never call one unreachable unchecked.
 
 ## Worker runs
 
@@ -51,5 +53,4 @@ cron runs. Schedule with exec → `openclaw cron add …`, check it with
 
 ## Details
 
-`gc guide openclaw` — how GROUNDCONTROL works on this host. `gc guide` lists
-all topics (tasks, docs, datasheets, goals, …).
+`gc guide openclaw` (this host) · `gc guide` (all topics) · `--help` on every command.
