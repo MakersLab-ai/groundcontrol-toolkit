@@ -23,7 +23,10 @@ var taskFieldFlags = []OptSpec{
 	{Name: "due", Value: "<YYYY-MM-DD>", Desc: "Due date"},
 	{Name: "scheduled", Value: "<YYYY-MM-DD>", Desc: "Park it until then: status scheduled + that date; it returns as todo in gc changes (scheduled_due) at 06:00 Vienna"},
 	{Name: "story-points", Value: "<n>", Desc: "Estimate 0–999 (scrum workspaces)"},
+	{Name: "waiting-for", Value: "<reason>", Desc: waitingReasons + ` — parked on something outside the work; "none" = no longer waiting (the server stamps since when)`},
 }
+
+const waitingReasons = "client | rollout | internal_review"
 
 func withTitle(desc string) []OptSpec {
 	return append([]OptSpec{{Name: "title", Value: "<text>", Desc: desc}}, taskFieldFlags...)
@@ -58,6 +61,7 @@ func taskPayload(c *Ctx, update bool) (*js.Object, error) {
 		"due_date", nul(c.sv("due")),
 		"scheduled_date", scheduled,
 		"story_points", sp,
+		"waiting_for", nullable(c.sv("waiting-for")),
 	), nil
 }
 
@@ -115,12 +119,14 @@ func taskCommands() []*Command {
 				{Name: "q", Value: "<text>", Desc: "Title/description contains"},
 				{Name: "sort", Value: "<key>", Desc: "created_at (default) | completed_at | rank (backlog order)"},
 				{Name: "estimated", Value: "<true|false>", Desc: "false = tasks without story points"},
+				{Name: "waiting-for", Value: "<a,b|none>", Desc: "Comma-separated: " + waitingReasons + "; none = tasks not waiting"},
 				{Name: "limit", Value: "<n>", Desc: "Max rows (default 50, server max 100)"},
 				{Name: "offset", Value: "<n>", Desc: "Skip rows (paging)"},
 			},
 			Examples: []string{
 				"gc tasks list --assigned-to me --status todo,in_progress",
 				"gc tasks list --status backlog --sort rank --limit 1",
+				"gc tasks list --assigned-to me --waiting-for client,rollout",
 			},
 			Run: func(c *Ctx) error {
 				var fields any = "summary" // the board's lean rows (no description) — text output never shows one
@@ -135,6 +141,7 @@ func taskCommands() []*Command {
 					"q", c.sv("q"),
 					"sort", c.sv("sort"),
 					"estimated", c.sv("estimated"),
+					"waiting_for", c.sv("waiting-for"),
 					"limit", js.Or(c.sv("limit"), "50"),
 					"offset", c.sv("offset"),
 					"fields", fields,
@@ -193,13 +200,13 @@ func taskCommands() []*Command {
 		},
 		{
 			Path:     []string{"tasks", "update"},
-			Summary:  `Update a task (only the flags you pass change; "none" clears assign/initiative/due/scheduled/story-points)`,
+			Summary:  `Update a task (only the flags you pass change; "none" clears assign/initiative/due/scheduled/story-points/waiting-for)`,
 			Args:     "<task-id>",
 			MinArgs:  1,
 			MaxArgs:  1,
 			Options:  withTitle("New title"),
 			Details:  "In a scrum workspace (gc context) finish with --status review, never done.",
-			Examples: []string{"gc tasks update <task-id> --status in_progress", "gc tasks update <task-id> --status review", "gc tasks update <task-id> --assign none", "gc tasks update <task-id> --scheduled 2026-11-17"},
+			Examples: []string{"gc tasks update <task-id> --status in_progress", "gc tasks update <task-id> --status review", "gc tasks update <task-id> --assign none", "gc tasks update <task-id> --scheduled 2026-11-17", "gc tasks update <task-id> --waiting-for client"},
 			Run: func(c *Ctx) error {
 				payload, err := taskPayload(c, true)
 				if err != nil {
@@ -400,6 +407,9 @@ func runTaskGet(c *Ctx) error {
 		}
 		if sp := g("story_points"); !js.Nullish(sp) {
 			meta = append(meta, js.Str(sp)+"sp")
+		}
+		if w := output.WaitingTag(t, time.Now()); w != "" {
+			meta = append(meta, w)
 		}
 		meta = append(meta, "updated "+output.FmtTime(g("updated_at")))
 		ls := []string{"# " + js.Str(g("title")), js.Str(g("id")) + " · " + output.Join(" · ", meta...), ""}

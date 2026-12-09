@@ -640,6 +640,22 @@ func TestE2E(t *testing.T) {
 				t.Fatalf("%v: code %d", args, r.code)
 			}
 		}
+		gc([]string{"tasks", "update", taskID, "--waiting-for", "client"}, nil, nil)
+		if got, _ := json.Marshal(api.last().body); string(got) != `{"waiting_for":"client"}` {
+			t.Fatalf("waiting-for body %s", got)
+		}
+		gc([]string{"tasks", "update", taskID, "--waiting-for", "none"}, nil, nil)
+		if got, _ := json.Marshal(api.last().body); string(got) != `{"waiting_for":null}` {
+			t.Fatalf("waiting-for none body %s", got)
+		}
+		gc([]string{"tasks", "create", "--title", "Offer sent", "--waiting-for", "client"}, nil, nil)
+		if got, _ := json.Marshal(api.last().body); string(got) != `{"title":"Offer sent","waiting_for":"client"}` {
+			t.Fatalf("waiting-for create body %s", got)
+		}
+		gc([]string{"tasks", "list", "--waiting-for", "client,rollout"}, nil, nil)
+		if q := api.lastPath("/api/v1/tasks").query.Get("waiting_for"); q != "client,rollout" {
+			t.Fatalf("waiting-for list query %q", q)
+		}
 		if r := gc([]string{"tasks", "create", "--story-points", "many", "--title", "x"}, nil, nil); r.code != 2 {
 			t.Fatalf("bad number: code %d", r.code)
 		}
