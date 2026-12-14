@@ -8,6 +8,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -230,10 +231,32 @@ func TaskLine(t any) string {
 	if n := js.Get(t, "initiative", "name"); js.Truthy(n) {
 		parts = append(parts, "#"+js.Str(n))
 	}
+	if w := WaitingTag(t, time.Now()); w != "" {
+		parts = append(parts, w)
+	}
 	if js.Get(t, "for") == "principal" {
 		parts = append([]string{"[principal]"}, parts...)
 	}
 	return strings.Join(parts, "  ")
+}
+
+// WaitingTag is "waiting · client · 9d" for a task parked on something outside
+// the work (tasks.waiting_for), and "" when it isn't waiting. The age counts
+// whole days since waiting_since, which the server stamps when the reason changes.
+func WaitingTag(t any, now time.Time) string {
+	reason := js.Get(t, "waiting_for")
+	if !js.Truthy(reason) {
+		return ""
+	}
+	tag := "waiting · " + js.Str(reason)
+	if since, ok := js.ParseDate(js.S(js.Get(t, "waiting_since"))); ok {
+		days := int(now.Sub(since).Hours() / 24)
+		if days < 0 {
+			days = 0
+		}
+		tag += fmt.Sprintf(" · %dd", days)
+	}
+	return tag
 }
 
 // PageFooter says "showing 1–20 of 154" when a list is truncated — a truncated list must say so.

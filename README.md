@@ -93,6 +93,15 @@ is printed on stderr.
 gc tasks create --title "Follow up on the offer" --scheduled 2026-11-17 --assign me
 ```
 
+A task that is parked on something outside the work says so instead of sitting in `in_progress`:
+`--waiting-for client|rollout|internal_review` on create or update, `--waiting-for none` once work resumes. The
+server stamps since when (and clears both on `done`); list and get show it as `waiting · client · 9d`, and
+`gc tasks list --waiting-for client,rollout` (or `none`) filters by it.
+
+```sh
+gc tasks update <task-id> --waiting-for client
+```
+
 ## Polling and listening
 
 GROUNDCONTROL's `/changes` feed is cursor-based, and **reading never consumes anything**:

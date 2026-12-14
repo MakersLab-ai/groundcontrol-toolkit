@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MakersLab-ai/groundcontrol-toolkit/internal/js"
 )
@@ -42,6 +43,19 @@ func TestFormatting(t *testing.T) {
 		t.Fatal(line)
 	}
 	if l := TaskLine(parse(t, `{"id":"x","status":"todo","priority":"low","title":"T","for":"principal"}`)); !strings.HasPrefix(l, "[principal]  x") {
+		t.Fatal(l)
+	}
+	now := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	if w := WaitingTag(parse(t, `{"waiting_for":"client","waiting_since":"2026-12-09T09:00:00Z"}`), now); w != "waiting · client · 9d" {
+		t.Fatal(w)
+	}
+	if w := WaitingTag(parse(t, `{"waiting_for":"rollout","waiting_since":"2026-12-18T09:00:00Z"}`), now); w != "waiting · rollout · 0d" {
+		t.Fatal(w)
+	}
+	if w := WaitingTag(parse(t, `{"waiting_for":null,"waiting_since":null}`), now); w != "" {
+		t.Fatal(w)
+	}
+	if l := TaskLine(parse(t, `{"id":"x","status":"in_progress","priority":"low","title":"T","waiting_for":"internal_review","waiting_since":"`+time.Now().Add(-73*time.Hour).UTC().Format(time.RFC3339)+`"}`)); !strings.HasSuffix(l, "T  waiting · internal_review · 3d") {
 		t.Fatal(l)
 	}
 	if PageFooter(20, parse(t, `{"total":20}`), "x") != "" {
